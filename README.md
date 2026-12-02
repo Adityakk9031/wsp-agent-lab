@@ -16,6 +16,87 @@ Background reading:
 | **FIX** | This network fails in situation X. Edit a few weights so it stops failing, without breaking anything else. | `fix.py` |
 | **WRITE** | Starting from all zeros, write a network that does Y. | `write.py` |
 
+## Results
+
+> The LLM answers behind these numbers were written by Claude Opus 5.5 in manual mode, in the same
+> session that wrote the code, so this is **not** a blind test of an independent LLM. See
+> [Who wrote the committed answers](#who-wrote-the-committed-answers).
+
+![Results chart: success on empty maps, success on obstacle maps and collision rate for every way of making the chase policy](out/results_chart.png)
+
+All rows are the chase task unless noted, with 500 test episodes per cell (FIX feedback used separate dev episodes).
+"collisions" is the share of obstacle-map episodes with at least one collision. "% weights changed" is out of 1669
+parameters; for nets written from zeros it's the share of non-zero weights. Same data as [`results.md`](results.md).
+
+| model | how weights were made | % weights changed | success (empty) | success (obstacles) | collisions |
+|---|---|---|---|---|---|
+| scripted expert, chase+avoid (reference) | no weights (if/else rules) | – | 100.0% | 88.4% | 0.0% |
+| chaser (net_A.npz) | gradient (empty maps only) | 0 (start point) | 100.0% | 42.6% | 57.4% |
+| fleer (net_B.npz), flee task | gradient (empty maps only) | – | 100.0% | 62.4% | 58.8% |
+| baseline_obs.npz | gradient (trained with obstacles) | 100 (separate training run) | 100.0% | 88.4% | 0.0% |
+| chaser + LLM fix, round 1 | LLM edit | 1.68 | 100.0% | 53.6% | 25.2% |
+| chaser + LLM fix, round 2 | LLM edit | 1.68 | 100.0% | 63.4% | 0.0% |
+| chaser + random edit (5 seeds, mean ± sd) | random edit, matched to last LLM fix | 1.68 | 52.8% ± 30.5 | 17.5% ± 9.2 | 51.2% ± 3.0 |
+| LLM-written from zeros | LLM write | 6.05 (non-zero) | 100.0% | 64.8% | 0.0% |
+| hand-written from zeros | hand-written | 6.05 (non-zero) | 100.0% | 87.2% | 0.0% |
+| hand-written, plain target−5·obstacle | hand-written | 5.75 (non-zero) | 100.0% | 78.0% | 0.0% |
+
+### READ: which net chases and which flees?
+
+| net | truth | LLM verdict (confidence) | numpy baseline E = W2·W1 |
+|---|---|---|---|
+| net_A | chase | chase (95%) ✅ | chase (score +0.83) ✅ |
+| net_B | flee | flee (93%) ✅ | flee (score −0.79) ✅ |
+
+Both readers got both nets right. The LLM cited "wedge" units: in net_A, a unit that fires when the target is
+below pushes the *down* logit (`W2[down][h2] = +1.53`); in net_B, the matching unit pushes *up*
+(`W2[up][h5] = +0.95`). Full prompts and answers: [`out/read_A.md`](out/read_A.md), [`out/read_B.md`](out/read_B.md).
+
+The numpy baseline sees the same thing without any LLM. Each panel shows where a target would raise
+one action's logit (red). In A, the "up" logit lights up when the target is above; in B, the "down" logit does:
+
+![Effective map E = W2 @ W1 for net A and net B, one 7x7 panel per action](out/effective_map.png)
+
+Per-unit input weights. The target channel (rows 1 and 3) shows clean directional wedges. The obstacle
+channel (rows 2 and 4) is untrained noise, because neither net ever saw an obstacle:
+
+![W1 heatmaps for all 16 hidden units of net A and net B, target and obstacle channels](out/heatmaps.png)
+
+### FIX: stop the chaser walking into obstacles
+
+| round | what the LLM did | collisions (dev) | success, obstacles (dev) | success, empty (dev) |
+|---|---|---|---|---|
+| before | – | 56.6% | 43.4% | 100% |
+| 1 | repurposed h5, h10, h11, h7 as up/down/left/right "obstacle adjacent" detectors: `b1=-2`, `W1=+4` on the adjacent cell, `W2=-5` on the matching move | 26.6% | 52.0% | 100% |
+| 2 | after seeing round 1's result: same units, veto raised to `W1=+6`, `W2=-12`, plus `W2[stay]=-3` so a blocked agent sidesteps | **0.0%** | 63.4% | 100% |
+
+28 weights (1.68%) changed in both rounds. Round 1 failed because a −5 veto was smaller than the logit gaps
+the trained units produce. The feedback loop caught that. Every changed weight (old → new) is in
+[`out/fix_results.json`](out/fix_results.json).
+
+### WRITE: a chase-and-avoid policy from all zeros
+
+| author | design | success, obstacles | collisions |
+|---|---|---|---|
+| LLM | 4 half-plane target units (weight 1 on every cell in that direction), 4 obstacle vetoes (−10), opposite-move penalty, stay bias | 64.8% | 0% |
+| hand | same layout, but target weight = distance (1–3), so it moves along the longer axis first | 87.2% | 0% |
+| hand, plain | `logit = target − 5·obstacle`, nothing else | 78.0% | 0% |
+
+All three avoid every collision. The LLM version loses 22 points because, without distance weights, it
+always prefers vertical moves on diagonals and gets stuck in obstacle pockets more often.
+
+### What the numbers prove, and what they don't
+
+- **Proves:** targeted edits beat random ones. 28 edits took collisions from 57% to 0% with empty-map success at 100%.
+  The same number of random edits of the same size dropped empty-map success to 53% and left collisions at 51%.
+- **Proves:** forward passes as feedback work here. Round 1's veto was too weak; seeing its own result let round 2 fix it.
+- **Doesn't prove** that FIX adds ability. Success only rose to 63%, versus 88% for the gradient fix: the edit stops the
+  agent walking into walls, but doesn't teach it to plan a way around them.
+- **Doesn't prove** that LLMs read weights well. Labelled inputs made READ a lookup, 3 lines of numpy did just as well,
+  and with two trials a coin flip gets 2 for 2 a quarter of the time.
+- **Negative result:** the LLM-written net (65%) was clearly worse than the hand-written one (87%). One model wrote the
+  hint, the reference and the answers, so none of this measures an independent LLM.
+
 ## The setup
 
 - `env.py`: 15×15 gridworld with an egocentric 7×7 view (the agent is always at the centre). The input is 98 numbers:
@@ -44,7 +125,7 @@ Without `LLM_BASE_URL`/`LLM_MODEL`, the run uses manual mode. Answers already sa
 Delete that folder to answer the prompts yourself. The pipeline itself takes about 20 s on CPU.
 
 Outputs: `results.md` (the table), `out/read_A.md` / `out/read_B.md` (prompt and answer),
-`out/effective_map.png`, `out/heatmaps.png`, `out/*_results.json`, and every prompt in `out/prompts/`.
+`out/results_chart.png`, `out/effective_map.png`, `out/heatmaps.png`, `out/*_results.json`, and every prompt in `out/prompts/`.
 
 ### Who wrote the committed answers
 
