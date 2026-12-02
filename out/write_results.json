@@ -1,0 +1,31 @@
+{
+  "llm_mode": "manual",
+  "llm": {
+    "succ_obst": 0.648,
+    "coll": 0.0,
+    "coll_per_ep": 0.0,
+    "succ_empty": 1.0,
+    "n_edits": 101,
+    "n_nonzero": 101,
+    "pct_changed": 6.051527860994607,
+    "rationale": "h0-h3 are half-plane detectors: weight 1 on every target cell strictly above / below / left / right of the agent (so exactly the units for the directions that reduce distance fire with value 1; the clipped border cells are included). Each votes +1 for its move and -1 for the opposite move, so a vetoed agent sidesteps (0) rather than backing away (-1). h4-h7 read the four adjacent obstacle cells (inputs 66, 80, 72, 74) and put -10 on the matching move, which beats any target vote. b2[stay]=-0.5 so the agent only stays if every move is vetoed or penalised. Diagonal ties resolve to the lowest index (up before right), which is fine because both moves reduce distance. 101 edits."
+  },
+  "hand": {
+    "succ_obst": 0.872,
+    "coll": 0.0,
+    "coll_per_ep": 0.0,
+    "succ_empty": 1.0,
+    "n_edits": 101,
+    "n_nonzero": 101,
+    "pct_changed": 6.051527860994607
+  },
+  "hand_plain": {
+    "succ_obst": 0.78,
+    "coll": 0.0,
+    "coll_per_ep": 0.0,
+    "succ_empty": 1.0,
+    "n_edits": 96,
+    "n_nonzero": 96,
+    "pct_changed": 5.751947273816657
+  }
+}
