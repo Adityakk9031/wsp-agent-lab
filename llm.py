@@ -30,10 +30,18 @@ def ask(prompt: str, tag: str) -> str:
     if mode() != "manual":
         from openai import OpenAI
         client = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ.get("LLM_API_KEY") or "none")
-        r = client.chat.completions.create(
-            model=os.environ["LLM_MODEL"], temperature=0, seed=0,
-            messages=[{"role": "user", "content": prompt}])
-        return r.choices[0].message.content or ""
+        kw = dict(model=os.environ["LLM_MODEL"], temperature=0, messages=[{"role": "user", "content": prompt}])
+        try:
+            r = client.chat.completions.create(seed=0, **kw)
+        except Exception as e:  # some providers (e.g. Gemini's OpenAI endpoint) may reject `seed`
+            if "seed" not in str(e).lower():
+                raise
+            r = client.chat.completions.create(**kw)
+        answer = r.choices[0].message.content or ""
+        os.makedirs(os.path.join("out", "llm_answers"), exist_ok=True)
+        with open(os.path.join("out", "llm_answers", f"{tag}.md"), "w") as f:
+            f.write(answer)
+        return answer
 
     cached = os.path.join(ANSWER_DIR, f"{tag}.md")
     if os.path.exists(cached):
