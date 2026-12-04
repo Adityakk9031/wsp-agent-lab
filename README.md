@@ -4,7 +4,11 @@
 
 **▶ 3-minute narrated explainer: the idea, READ / FIX / WRITE, and every result (turn sound on)**
 
-VIDEO_PLACEHOLDER: replace this line with the video link GitHub creates when you drag the .mp4 in here
+
+
+https://github.com/user-attachments/assets/4d1f917b-ce48-4aa2-bf2c-d8b1413f9154
+
+
 
 Every animation in the video uses the project's real networks, real episodes and real results.
 Regenerate it with `.venv/bin/python video/make_video.py` (needs macOS `say` and ffmpeg).
