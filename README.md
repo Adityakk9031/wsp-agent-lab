@@ -1,5 +1,12 @@
 # wsp-agent-lab: Weight-Space Programming on a tiny gridworld agent
 
+**▶ 3-minute narrated explainer: the idea, READ / FIX / WRITE, and every result (turn sound on)**
+
+[![Watch the explainer video](media/poster.jpg)](media/wsp_explainer.mp4)
+
+Every animation in the video uses the project's real networks, real episodes and real results.
+Regenerate it with `.venv/bin/python video/make_video.py` (needs macOS `say` and ffmpeg).
+
 **Weight-Space Programming (WSP)** means changing a neural network by having a language model *read
 and edit its weights directly, by reasoning*. No gradient descent is involved. The LLM looks at the
 numbers, says what they mean, and writes new numbers.
