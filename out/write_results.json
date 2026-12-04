@@ -1,14 +1,14 @@
 {
-  "llm_mode": "manual",
+  "llm_mode": "api:gemini-3.5-flash",
   "llm": {
-    "succ_obst": 0.648,
+    "succ_obst": 0.66,
     "coll": 0.0,
     "coll_per_ep": 0.0,
     "succ_empty": 1.0,
-    "n_edits": 101,
-    "n_nonzero": 101,
-    "pct_changed": 6.051527860994607,
-    "rationale": "h0-h3 are half-plane detectors: weight 1 on every target cell strictly above / below / left / right of the agent (so exactly the units for the directions that reduce distance fire with value 1; the clipped border cells are included). Each votes +1 for its move and -1 for the opposite move, so a vetoed agent sidesteps (0) rather than backing away (-1). h4-h7 read the four adjacent obstacle cells (inputs 66, 80, 72, 74) and put -10 on the matching move, which beats any target vote. b2[stay]=-0.5 so the agent only stays if every move is vetoed or penalised. Diagonal ties resolve to the lowest index (up before right), which is fine because both moves reduce distance. 101 edits."
+    "n_edits": 108,
+    "n_nonzero": 108,
+    "pct_changed": 6.470940683043739,
+    "rationale": "h0..h3 detect target direction (UP, DOWN, LEFT, RIGHT) from target channel 0 cells and add +3.0 to corresponding action logits. h4..h7 detect adjacent obstacles in channel 1 (indices 66=UP, 80=DOWN, 72=LEFT, 74=RIGHT) and apply a strong penalty (-100) to blocked movement actions. h8..h11 provide detour routing when adjacent directions are blocked by boosting perpendicular actions (+2.0 and +1.5)."
   },
   "hand": {
     "succ_obst": 0.872,

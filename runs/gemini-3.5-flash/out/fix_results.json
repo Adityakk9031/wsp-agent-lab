@@ -1,0 +1,338 @@
+{
+  "llm_mode": "api:gemini-3.5-flash",
+  "chaser_file": "net_A.npz",
+  "before_dev": {
+    "succ_obst": 0.434,
+    "coll": 0.566,
+    "coll_per_ep": 9.974,
+    "succ_empty": 1.0
+  },
+  "before_test": {
+    "succ_obst": 0.426,
+    "coll": 0.574,
+    "coll_per_ep": 9.954,
+    "succ_empty": 1.0
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "valid": true,
+      "n_edits": 28,
+      "n_changed": 28,
+      "pct_changed": 1.6776512881965249,
+      "rationale": "Repurpose the 4 least used hidden units (h5, h10, h11, h7) into detectors for adjacent obstacles (up: input 66, down: input 80, left: input 72, right: input 74). By setting b1 = -10.0 and W1 weight for the respective obstacle input to +30.0, the unit only activates when that specific adjacent obstacle is present (and stays 0 otherwise, including on all empty maps). Setting a strong negative W2 weight (-2.0) on the corresponding action ensures the agent never chooses an action that walks into an obstacle.",
+      "dev": {
+        "succ_obst": 0.634,
+        "coll": 0.0,
+        "coll_per_ep": 0.0,
+        "succ_empty": 1.0
+      },
+      "test": {
+        "succ_obst": 0.634,
+        "coll": 0.0,
+        "coll_per_ep": 0.0,
+        "succ_empty": 1.0
+      },
+      "changes": [
+        [
+          "W1",
+          [
+            5,
+            66
+          ],
+          0.08013284206390381,
+          30.0
+        ],
+        [
+          "W1",
+          [
+            7,
+            74
+          ],
+          -0.0752573311328888,
+          30.0
+        ],
+        [
+          "W1",
+          [
+            10,
+            80
+          ],
+          0.03830660879611969,
+          30.0
+        ],
+        [
+          "W1",
+          [
+            11,
+            72
+          ],
+          -0.08164196461439133,
+          30.0
+        ],
+        [
+          "b1",
+          [
+            5
+          ],
+          -0.07517243176698685,
+          -10.0
+        ],
+        [
+          "b1",
+          [
+            7
+          ],
+          0.4785730540752411,
+          -10.0
+        ],
+        [
+          "b1",
+          [
+            10
+          ],
+          0.42833471298217773,
+          -10.0
+        ],
+        [
+          "b1",
+          [
+            11
+          ],
+          0.5931762456893921,
+          -10.0
+        ],
+        [
+          "W2",
+          [
+            0,
+            5
+          ],
+          0.2243649959564209,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            0,
+            7
+          ],
+          -0.36588746309280396,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            0,
+            10
+          ],
+          -0.48512232303619385,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            0,
+            11
+          ],
+          -0.38112786412239075,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            1,
+            5
+          ],
+          -0.13485074043273926,
+          -2.0
+        ],
+        [
+          "W2",
+          [
+            1,
+            7
+          ],
+          -0.08917315304279327,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            1,
+            10
+          ],
+          0.5342984795570374,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            1,
+            11
+          ],
+          -0.9056668281555176,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            2,
+            5
+          ],
+          -0.01934710144996643,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            2,
+            7
+          ],
+          0.5136712789535522,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            2,
+            10
+          ],
+          0.5053200721740723,
+          -2.0
+        ],
+        [
+          "W2",
+          [
+            2,
+            11
+          ],
+          0.7279056310653687,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            3,
+            5
+          ],
+          0.19391649961471558,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            3,
+            7
+          ],
+          1.1134933233261108,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            3,
+            10
+          ],
+          0.7553434371948242,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            3,
+            11
+          ],
+          -0.1650151014328003,
+          -2.0
+        ],
+        [
+          "W2",
+          [
+            4,
+            5
+          ],
+          -0.07606580853462219,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            4,
+            7
+          ],
+          -0.6627700328826904,
+          -2.0
+        ],
+        [
+          "W2",
+          [
+            4,
+            10
+          ],
+          -0.8201194405555725,
+          0.0
+        ],
+        [
+          "W2",
+          [
+            4,
+            11
+          ],
+          -0.6637783050537109,
+          0.0
+        ]
+      ]
+    }
+  ],
+  "gradient": {
+    "succ_obst": 0.884,
+    "coll": 0.0,
+    "coll_per_ep": 0.0,
+    "succ_empty": 1.0
+  },
+  "control_runs": [
+    {
+      "succ_obst": 0.09,
+      "coll": 0.512,
+      "coll_per_ep": 8.998,
+      "succ_empty": 0.292
+    },
+    {
+      "succ_obst": 0.094,
+      "coll": 0.48,
+      "coll_per_ep": 8.49,
+      "succ_empty": 0.27
+    },
+    {
+      "succ_obst": 0.028,
+      "coll": 0.52,
+      "coll_per_ep": 9.16,
+      "succ_empty": 0.068
+    },
+    {
+      "succ_obst": 0.016,
+      "coll": 0.512,
+      "coll_per_ep": 8.972,
+      "succ_empty": 0.032
+    },
+    {
+      "succ_obst": 0.198,
+      "coll": 0.536,
+      "coll_per_ep": 9.306,
+      "succ_empty": 0.514
+    }
+  ],
+  "control_mean": {
+    "succ_obst": 0.0852,
+    "coll": 0.512,
+    "coll_per_ep": 8.985199999999999,
+    "succ_empty": 0.23520000000000002
+  },
+  "control_std": {
+    "succ_obst": 0.06462940507230436,
+    "coll": 0.018242806801586225,
+    "coll_per_ep": 0.275328458391064,
+    "succ_empty": 0.17401884955371932
+  }
+}

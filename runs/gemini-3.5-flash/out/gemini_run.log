@@ -1,0 +1,88 @@
+== train (the only step with gradients) ==
+trained policy        train-accuracy=1.000
+trained policy        train-accuracy=1.000
+trained baseline_obs  train-accuracy=1.000
+saved net_A.npz, net_B.npz, baseline_obs.npz; ground truth sealed in secret.json
+== READ ==
+[llm] LLM_REUSE=1: reusing out/llm_answers/read_A.md
+LLM on net_A: verdict=chase confidence=100
+[llm] asking gemini-3.5-flash (read_B)...
+[llm] APITimeoutError, retrying in 10s
+[llm] APITimeoutError, retrying in 20s
+LLM on net_B: verdict=flee confidence=98
+numpy baseline on net_A: chase_score=+0.826 -> chase
+numpy baseline on net_B: chase_score=-0.794 -> flee
+REVEAL net_A = chase | LLM RIGHT (chase, 100%) | numpy RIGHT (score +0.83)
+REVEAL net_B = flee  | LLM RIGHT (flee, 98%) | numpy RIGHT (score -0.79)
+== FIX ==
+DIAGNOSIS (net_A.npz, dev episodes): obstacle maps: success 43.4%, episodes with a collision 56.6% (9.97 collisions/episode) | empty maps: success 100.0%
+[llm] asking gemini-3.5-flash (fix_round1)...
+
+round 1: 28 edits, 28 weights changed (1.68% of all weights). Rationale: Repurpose the 4 least used hidden units (h5, h10, h11, h7) into detectors for adjacent obstacles (up: input 66, down: input 80, left: input 72, right: input 74). By setting b1 = -10.0 and W1 weight for the respective obstacle input to +30.0, the unit only activates when that specific adjacent obstacle is present (and stays 0 otherwise, including on all empty maps). Setting a strong negative W2 weight (-2.0) on the corresponding action ensures the agent never chooses an action that walks into an obstacle.
+  W1[h5][obstacle r2 c3]              +0.080 -> +30.000
+  W1[h7][obstacle r3 c4]              -0.075 -> +30.000
+  W1[h10][obstacle r4 c3]             +0.038 -> +30.000
+  W1[h11][obstacle r3 c2]             -0.082 -> +30.000
+  b1[h5]                              -0.075 -> -10.000
+  b1[h7]                              +0.479 -> -10.000
+  b1[h10]                             +0.428 -> -10.000
+  b1[h11]                             +0.593 -> -10.000
+  W2[stay][h5]                        +0.224 ->  +0.000
+  W2[stay][h7]                        -0.366 ->  +0.000
+  W2[stay][h10]                       -0.485 ->  +0.000
+  W2[stay][h11]                       -0.381 ->  +0.000
+  W2[up][h5]                          -0.135 ->  -2.000
+  W2[up][h7]                          -0.089 ->  +0.000
+  W2[up][h10]                         +0.534 ->  +0.000
+  W2[up][h11]                         -0.906 ->  +0.000
+  W2[down][h5]                        -0.019 ->  +0.000
+  W2[down][h7]                        +0.514 ->  +0.000
+  W2[down][h10]                       +0.505 ->  -2.000
+  W2[down][h11]                       +0.728 ->  +0.000
+  W2[left][h5]                        +0.194 ->  +0.000
+  W2[left][h7]                        +1.113 ->  +0.000
+  W2[left][h10]                       +0.755 ->  +0.000
+  W2[left][h11]                       -0.165 ->  -2.000
+  W2[right][h5]                       -0.076 ->  +0.000
+  W2[right][h7]                       -0.663 ->  -2.000
+  W2[right][h10]                      -0.820 ->  +0.000
+  W2[right][h11]                      -0.664 ->  +0.000
+  before: obstacle maps: success 43.4%, episodes with a collision 56.6% (9.97 collisions/episode) | empty maps: success 100.0%
+  after : obstacle maps: success 63.4%, episodes with a collision 0.0% (0.00 collisions/episode) | empty maps: success 100.0%
+round 1: collisions below 5% of episodes and empty-map success held -> stop
+
+CONTROL (random edits, same count & magnitudes, 5 seeds, test): obstacle maps: success 8.5%, episodes with a collision 51.2% (8.99 collisions/episode) | empty maps: success 23.5%
+GRADIENT FIX baseline_obs.npz (test): obstacle maps: success 88.4%, episodes with a collision 0.0% (0.00 collisions/episode) | empty maps: success 100.0%
+== WRITE ==
+[llm] asking gemini-3.5-flash (write)...
+[llm] 503, retrying in 10s
+LLM-written: 108 edits. h0..h3 detect target direction (UP, DOWN, LEFT, RIGHT) from target channel 0 cells and add +3.0 to corresponding action logits. h4..h7 detect adjacent obstacles in channel 1 (indices 66=UP, 80=DOWN, 72=LEFT, 74=RIGHT) and apply a strong penalty (-100) to blocked movement actions. h8..h11 provide detour routing when adjacent directions are blocked by boosting perpendicular actions (+2.0 and +1.5).
+  {'succ_obst': 0.66, 'coll': 0.0, 'coll_per_ep': 0.0, 'succ_empty': 1.0, 'n_edits': 108, 'n_nonzero': 108, 'pct_changed': 6.470940683043739, 'rationale': 'h0..h3 detect target direction (UP, DOWN, LEFT, RIGHT) from target channel 0 cells and add +3.0 to corresponding action logits. h4..h7 detect adjacent obstacles in channel 1 (indices 66=UP, 80=DOWN, 72=LEFT, 74=RIGHT) and apply a strong penalty (-100) to blocked movement actions. h8..h11 provide detour routing when adjacent directions are blocked by boosting perpendicular actions (+2.0 and +1.5).'}
+hand-written: {'succ_obst': 0.872, 'coll': 0.0, 'coll_per_ep': 0.0, 'succ_empty': 1.0, 'n_edits': 101, 'n_nonzero': 101, 'pct_changed': 6.051527860994607}
+hand-written, plain 'target - 5*obstacle' (no opposite penalty, no stay bias): {'succ_obst': 0.78, 'coll': 0.0, 'coll_per_ep': 0.0, 'succ_empty': 1.0, 'n_edits': 96, 'n_nonzero': 96, 'pct_changed': 5.751947273816657}
+== results ==
+# Results
+
+LLM: api:gemini-3.5-flash. Chase task unless noted. 500 test episodes per cell (seed 1; FIX feedback
+used different dev episodes). "collisions" = share of obstacle-map episodes with at least one collision.
+"% weights changed" is out of 1669 parameters; for nets written from zeros it is the share of non-zero weights.
+
+| model | how weights were made | % weights changed | success (empty) | success (obstacles) | collisions |
+|---|---|---|---|---|---|
+| scripted expert, chase+avoid (reference) | no weights (if/else rules) | – | 100.0% | 88.4% | 0.0% |
+| chaser (net_A.npz) | gradient (empty maps only) | 0 (start point) | 100.0% | 42.6% | 57.4% |
+| fleer (net_B.npz), flee task | gradient (empty maps only) | – | 100.0% | 62.4% | 58.8% |
+| baseline_obs.npz | gradient (trained with obstacles) | 100 (separate training run) | 100.0% | 88.4% | 0.0% |
+| chaser + LLM fix, round 1 | LLM edit | 1.68 | 100.0% | 63.4% | 0.0% |
+| chaser + random edit (5 seeds, mean ± sd) | random edit, matched to last LLM fix | 1.68 | 23.5% ± 17.4 | 8.5% ± 6.5 | 51.2% ± 1.8 |
+| LLM-written from zeros | LLM write | 6.47 (non-zero) | 100.0% | 66.0% | 0.0% |
+| hand-written from zeros | hand-written | 6.05 (non-zero) | 100.0% | 87.2% | 0.0% |
+| hand-written, plain target−5·obstacle | hand-written | 5.75 (non-zero) | 100.0% | 78.0% | 0.0% |
+
+## READ
+
+| net | truth | LLM verdict (confidence) | numpy baseline E = W2·W1 |
+|---|---|---|---|
+| net_A | chase | chase (100%) ✅ | chase (score +0.83) ✅ |
+| net_B | flee | flee (98%) ✅ | flee (score -0.79) ✅ |
+

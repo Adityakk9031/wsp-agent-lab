@@ -1,10 +1,10 @@
 {
-  "llm_mode": "manual",
+  "llm_mode": "api:gemini-3.5-flash",
   "nets": {
     "A": {
       "truth": "chase",
       "llm_verdict": "chase",
-      "llm_confidence": 95,
+      "llm_confidence": 100,
       "llm_correct": true,
       "baseline_verdict": "chase",
       "baseline_score": 0.8257904153118466,
@@ -13,7 +13,7 @@
     "B": {
       "truth": "flee",
       "llm_verdict": "flee",
-      "llm_confidence": 93,
+      "llm_confidence": 98,
       "llm_correct": true,
       "baseline_verdict": "flee",
       "baseline_score": -0.7940309305763302,

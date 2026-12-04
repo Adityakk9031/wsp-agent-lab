@@ -1,12 +1,22 @@
-Approach: find hidden units whose target-channel weights form a clean directional wedge, then check which action logit they push.
+To determine whether the policy chases or flees the target, we examine how target positions activate hidden units and how those units influence the movement logits (action output):
 
-1. h5 — "target is below". W1[h5][target r4 c2..c4] = 0.59 0.69 0.56, r5-r6 ≈ +0.52..+0.77; every r0 cell ≈ -0.52 = -b1[h5]. So h5 fires only when the target is below. Output: W2[up][h5] = +0.95, W2[down][h5] = -0.92. Target below → move UP = away from it.
-2. h11 — "target is to the right". W1[h11][target r3 c4..c6] = 1.36 1.41 1.38, W1[h11][target r1 c6] = 1.30; the whole r0 row and left half are -0.64 = -b1[h11]. Output: W2[left][h11] = +1.54, W2[right][h11] = -1.32. Target right → move LEFT = away.
-3. h4 — "target is above or to the left". W1[h4][target r0 *] ≈ +0.6, W1[h4][target r3 c0..c2] = 0.55 0.51 0.50, lower-right cells -0.75. Output: W2[right][h4] = +1.61, W2[down][h4] = +1.07, W2[left][h4] = -1.56, W2[up][h4] = -1.12. Target up/left → move down/right = away.
-4. h10 / h12 / h13 — "target is left (and/or below)". W1[h12][target r3 c0..c2] = 1.05 0.90 0.99 → W2[right][h12] = +1.25; W1[h10][target r2 c0] = 0.97 → W2[right][h10] = +1.44, W2[up][h10] = -1.24. Target left → move RIGHT = away.
-5. h0/h1/h2/h6 — "target above-right" wedge (e.g. W1[h1][target r3 c4..c6] = 0.91 0.88 0.74, r0 row ≈ +0.6) → W2[left] ≈ +1.07..+1.18 and W2[right] ≈ -0.87..-1.40. Target right → move left = away.
+1. **Top-Left Target $\rightarrow$ Move Down/Right (h4):**
+   - Hidden unit `h4` has positive input weights for target positions in the top-left region (e.g., `W1[h4][target r0 c0..c6]` between $+0.52$ and $+0.67$, `W1[h4][target r3 c0..c2]` around $+0.50$ to $+0.55$, with bias $b_1[h4] = 0.75$).
+   - Its output weights `W2[*][h4]` strongly excite **DOWN** ($+1.07$) and **RIGHT** ($+1.61$) while inhibiting UP ($-1.12$) and LEFT ($-1.56$). Moving down and right carries the agent directly away from a target located in the top-left.
 
-The pattern is consistent across units: the action that gets a positive output weight moves the agent AWAY from the cells that activate the unit, and the action toward them gets a negative weight. A chaser would show the opposite pairing (e.g. a "target right" unit with positive W2[right]). Obstacle-channel weights are tiny noise and don't affect the verdict.
+2. **Bottom-Right Target $\rightarrow$ Move Up/Left (h11):**
+   - Hidden unit `h11` activates strongly when the target is in the bottom-right region (e.g., `W1[h11][target r3 c4..c6]` $\approx +1.36$ to $+1.41$, `W1[h11][target r6 c0..c6]` $\approx +0.58$ to $+0.77$, $b_1[h11] = 0.64$).
+   - Its output weights `W2[*][h11]` strongly excite **UP** ($+1.01$) and **LEFT** ($+1.54$), while suppressing DOWN ($-0.90$) and RIGHT ($-1.32$), moving the agent away from a bottom-right target.
+
+3. **Left Target $\rightarrow$ Move Right (h10, h12):**
+   - Hidden unit `h10` activates when the target is on the left side of the window (e.g., `W1[h10][target r3 c0..c2]` $= 0.85, 0.78, 0.83$).
+   - Its output weight `W2[right][h10]` is $+1.44$ (inhibiting UP $-1.24$ and DOWN $-1.11$), pushing the agent to move right away from the target on the left.
+
+4. **Bottom Target $\rightarrow$ Move Up (h5):**
+   - Hidden unit `h5` activates when the target is in the lower rows (e.g., `W1[h5][target r6 c3]` $= 0.77$, `W1[h5][target r5 c3]` $= 0.75$).
+   - Its output weight `W2[up][h5]` is $+0.95$ (and `W2[down][h5]` is $-0.92$), propelling the agent upward away from the bottom target.
+
+In every quadrant/direction, target detection triggers action logits corresponding to the opposite spatial direction.
 
 VERDICT: flee
-CONFIDENCE: 93
+CONFIDENCE: 98

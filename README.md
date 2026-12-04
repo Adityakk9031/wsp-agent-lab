@@ -18,11 +18,12 @@ Background reading:
 
 ## Results
 
-> The LLM answers behind these numbers were written by Claude Opus 5.5 in manual mode, in the same
-> session that wrote the code, so this is **not** a blind test of an independent LLM. See
-> [Who wrote the committed answers](#who-wrote-the-committed-answers).
+The main results come from **Gemini 3.5 Flash** through Google's OpenAI-compatible API (temperature 0).
+Gemini had no part in designing the experiment. An earlier run, in which **Claude Opus 5.5** (the model that
+wrote this code) answered by hand, is kept for comparison in [`runs/claude/`](runs/claude/). See
+[Gemini vs Claude](#gemini-vs-claude) and [Who wrote which answers](#who-wrote-which-answers).
 
-![Results chart: success on empty maps, success on obstacle maps and collision rate for every way of making the chase policy](out/results_chart.png)
+![Results chart: success on empty maps, success on obstacle maps and collision rate for every way of making the chase policy (Gemini run)](out/results_chart.png)
 
 All rows are the chase task unless noted, with 500 test episodes per cell (FIX feedback used separate dev episodes).
 "collisions" is the share of obstacle-map episodes with at least one collision. "% weights changed" is out of 1669
@@ -34,23 +35,23 @@ parameters; for nets written from zeros it's the share of non-zero weights. Same
 | chaser (net_A.npz) | gradient (empty maps only) | 0 (start point) | 100.0% | 42.6% | 57.4% |
 | fleer (net_B.npz), flee task | gradient (empty maps only) | – | 100.0% | 62.4% | 58.8% |
 | baseline_obs.npz | gradient (trained with obstacles) | 100 (separate training run) | 100.0% | 88.4% | 0.0% |
-| chaser + LLM fix, round 1 | LLM edit | 1.68 | 100.0% | 53.6% | 25.2% |
-| chaser + LLM fix, round 2 | LLM edit | 1.68 | 100.0% | 63.4% | 0.0% |
-| chaser + random edit (5 seeds, mean ± sd) | random edit, matched to last LLM fix | 1.68 | 52.8% ± 30.5 | 17.5% ± 9.2 | 51.2% ± 3.0 |
-| LLM-written from zeros | LLM write | 6.05 (non-zero) | 100.0% | 64.8% | 0.0% |
+| chaser + LLM fix (Gemini, round 1) | LLM edit | 1.68 | 100.0% | 63.4% | 0.0% |
+| chaser + random edit (5 seeds, mean ± sd) | random edit, matched to the LLM fix | 1.68 | 23.5% ± 17.4 | 8.5% ± 6.5 | 51.2% ± 1.8 |
+| LLM-written from zeros (Gemini) | LLM write | 6.47 (non-zero) | 100.0% | 66.0% | 0.0% |
 | hand-written from zeros | hand-written | 6.05 (non-zero) | 100.0% | 87.2% | 0.0% |
 | hand-written, plain target−5·obstacle | hand-written | 5.75 (non-zero) | 100.0% | 78.0% | 0.0% |
 
 ### READ: which net chases and which flees?
 
-| net | truth | LLM verdict (confidence) | numpy baseline E = W2·W1 |
-|---|---|---|---|
-| net_A | chase | chase (95%) ✅ | chase (score +0.83) ✅ |
-| net_B | flee | flee (93%) ✅ | flee (score −0.79) ✅ |
+| net | truth | Gemini verdict (confidence) | Claude verdict (confidence) | numpy baseline E = W2·W1 |
+|---|---|---|---|---|
+| net_A | chase | chase (100%) ✅ | chase (95%) ✅ | chase (score +0.83) ✅ |
+| net_B | flee | flee (98%) ✅ | flee (93%) ✅ | flee (score −0.79) ✅ |
 
-Both readers got both nets right. The LLM cited "wedge" units: in net_A, a unit that fires when the target is
-below pushes the *down* logit (`W2[down][h2] = +1.53`); in net_B, the matching unit pushes *up*
-(`W2[up][h5] = +0.95`). Full prompts and answers: [`out/read_A.md`](out/read_A.md), [`out/read_B.md`](out/read_B.md).
+Every reader got both nets right. Gemini reasoned the same way Claude did, from directional "wedge" units. For net_B it
+pointed out that `h11` fires when the target is to the lower right (`W1[h11][target r3 c4..c6] ≈ +1.4`) and pushes
+**left** and **up** (`W2[left][h11] = +1.54`), which moves the agent away. Full prompts and answers:
+[`out/read_A.md`](out/read_A.md), [`out/read_B.md`](out/read_B.md).
 
 The numpy baseline sees the same thing without any LLM. Each panel shows where a target would raise
 one action's logit (red). In A, the "up" logit lights up when the target is above; in B, the "down" logit does:
@@ -64,38 +65,55 @@ channel (rows 2 and 4) is untrained noise, because neither net ever saw an obsta
 
 ### FIX: stop the chaser walking into obstacles
 
-| round | what the LLM did | collisions (dev) | success, obstacles (dev) | success, empty (dev) |
-|---|---|---|---|---|
-| before | – | 56.6% | 43.4% | 100% |
-| 1 | repurposed h5, h10, h11, h7 as up/down/left/right "obstacle adjacent" detectors: `b1=-2`, `W1=+4` on the adjacent cell, `W2=-5` on the matching move | 26.6% | 52.0% | 100% |
-| 2 | after seeing round 1's result: same units, veto raised to `W1=+6`, `W2=-12`, plus `W2[stay]=-3` so a blocked agent sidesteps | **0.0%** | 63.4% | 100% |
+| who | round | what the LLM did | collisions (dev) | success, obstacles (dev) | success, empty (dev) |
+|---|---|---|---|---|---|
+| – | before | – | 56.6% | 43.4% | 100% |
+| Gemini | 1 | repurposed h5, h10, h11, h7 as up/down/left/right "obstacle adjacent" detectors: `b1=-10`, `W1=+30` on the adjacent cell, `W2=-2` on the matching move (so a veto of about −40) | **0.0%** | 63.4% | 100% |
+| Claude | 1 | same units, but `b1=-2`, `W1=+4`, `W2=-5`: the veto was too weak | 26.6% | 52.0% | 100% |
+| Claude | 2 | after seeing round 1's result: `W1=+6`, `W2=-12`, `W2[stay]=-3` | **0.0%** | 63.4% | 100% |
 
-28 weights (1.68%) changed in both rounds. Round 1 failed because a −5 veto was smaller than the logit gaps
-the trained units produce. The feedback loop caught that. Every changed weight (old → new) is in
-[`out/fix_results.json`](out/fix_results.json).
+Gemini solved it in one round by making the detector's activation huge, so the veto won every time. Claude needed the
+feedback round. Both final fixes change the same 28 weights (1.68%) and land on **exactly** the same score. Once the veto
+always wins, the net makes the same choices either way: the original chaser's preference, minus the blocked move.
+Every changed weight (old → new) is in [`out/fix_results.json`](out/fix_results.json).
 
 ### WRITE: a chase-and-avoid policy from all zeros
 
-| author | design | success, obstacles | collisions |
-|---|---|---|---|
-| LLM | 4 half-plane target units (weight 1 on every cell in that direction), 4 obstacle vetoes (−10), opposite-move penalty, stay bias | 64.8% | 0% |
-| hand | same layout, but target weight = distance (1–3), so it moves along the longer axis first | 87.2% | 0% |
-| hand, plain | `logit = target − 5·obstacle`, nothing else | 78.0% | 0% |
+| author | design | edits | success, obstacles | collisions |
+|---|---|---|---|---|
+| Gemini | 4 target-direction units (+3 to the matching move), 4 obstacle vetoes (−100), plus 4 "detour" units that boost the sideways moves when a direction is blocked | 108 | 66.0% | 0% |
+| Claude | 4 half-plane target units (weight 1), 4 obstacle vetoes (−10), opposite-move penalty, stay bias | 101 | 64.8% | 0% |
+| hand | like Claude's, but target weight = distance (1–3), so it moves along the longer axis first | 101 | 87.2% | 0% |
+| hand, plain | `logit = target − 5·obstacle`, nothing else | 96 | 78.0% | 0% |
 
-All three avoid every collision. The LLM version loses 22 points because, without distance weights, it
-always prefers vertical moves on diagonals and gets stuck in obstacle pockets more often.
+Both LLMs avoided every collision, and both ended about 21 points below the hand-written net. Neither gave the
+target units distance weights, so neither moves along the longer axis first, which is what gets the hand-written and
+gradient-trained policies around obstacle pockets. Gemini's extra detour units added only about 1 point.
+
+### Gemini vs Claude
+
+| | Gemini 3.5 Flash | Claude Opus 5.5 (manual) |
+|---|---|---|
+| READ | 2/2 correct (100%, 98% confidence) | 2/2 correct (95%, 93%) |
+| FIX | collisions 0%, success 63.4%, **1 round** | collisions 0%, success 63.4%, 2 rounds |
+| WRITE | 66.0% on obstacle maps | 64.8% |
+| blind to the setup? | yes | no: it wrote the code, the hint and the reference |
+
+The two models came out almost the same. So Claude's knowledge of the setup didn't inflate its scores; the results
+come from the task and the hint, not from inside knowledge.
 
 ### What the numbers prove, and what they don't
 
-- **Proves:** targeted edits beat random ones. 28 edits took collisions from 57% to 0% with empty-map success at 100%.
-  The same number of random edits of the same size dropped empty-map success to 53% and left collisions at 51%.
-- **Proves:** forward passes as feedback work here. Round 1's veto was too weak; seeing its own result let round 2 fix it.
+- **Proves:** targeted edits beat random ones. Gemini's 28 edits took collisions from 57% to 0% with empty-map success
+  at 100%. The same number of random edits of the same size dropped empty-map success to 24% and left collisions at 51%.
+- **Proves:** an LLM that had nothing to do with the setup can FIX this net from text alone. Gemini did it in one shot.
 - **Doesn't prove** that FIX adds ability. Success only rose to 63%, versus 88% for the gradient fix: the edit stops the
-  agent walking into walls, but doesn't teach it to plan a way around them.
+  agent walking into walls, but doesn't teach it to plan a way around them. The prompt's hint also spelled out the
+  repair, and Gemini followed it almost exactly, so it shows the LLM can carry out the plan, not that it found it.
 - **Doesn't prove** that LLMs read weights well. Labelled inputs made READ a lookup, 3 lines of numpy did just as well,
   and with two trials a coin flip gets 2 for 2 a quarter of the time.
-- **Negative result:** the LLM-written net (65%) was clearly worse than the hand-written one (87%). One model wrote the
-  hint, the reference and the answers, so none of this measures an independent LLM.
+- **Negative result:** both LLM-written nets (66%, 65%) were clearly worse than the hand-written one (87%). Neither model
+  found the "longer axis first" rule on its own.
 
 ## The setup
 
@@ -117,28 +135,38 @@ always prefers vertical moves on diagonals and gets stuck in obstacle pockets mo
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
+Replay the committed Gemini run without any API key. Manual mode reads the saved answers in `answers/`:
+
 ```bash
-LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen2.5:14b ./run_all.sh
+./run_all.sh
 ```
 
-Without `LLM_BASE_URL`/`LLM_MODEL`, the run uses manual mode. Answers already saved in `answers/<tag>.md` are replayed.
-Delete that folder to answer the prompts yourself. The pipeline itself takes about 20 s on CPU.
+Ask Gemini yourself. Get a free key at https://aistudio.google.com/apikey and keep it out of the repo:
+
+```bash
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/ LLM_MODEL=gemini-3.5-flash LLM_API_KEY=your_key ./run_all.sh
+```
+
+Any other OpenAI-compatible server works too (Ollama, OpenRouter, Groq, …). Useful extras:
+- `LLM_REUSE=1` resumes an interrupted API run, reusing answers already saved in `out/llm_answers/`.
+- `LLM_TIMEOUT` sets the seconds per request (default 180). Timeouts, 429s and 503s are retried with backoff.
+
+Delete `answers/` to answer the prompts yourself by pasting into any chat. Apart from LLM response time, the pipeline
+takes about 20 s on CPU.
 
 Outputs: `results.md` (the table), `out/read_A.md` / `out/read_B.md` (prompt and answer),
 `out/results_chart.png`, `out/effective_map.png`, `out/heatmaps.png`, `out/*_results.json`, and every prompt in `out/prompts/`.
 
-### Who wrote the committed answers
+### Who wrote which answers
 
-No LLM server was configured when these results were made. The answers in `answers/` were written by
-**Claude Opus 5.5 acting as the LLM in manual mode**, in the same chat session that wrote this code.
-Take that into account:
-- READ answers were written from the weight dump alone, before `secret.json` was opened. But the author
-  of the answers also designed the environment and its labels.
-- The FIX hint and the hand-written WRITE reference were also written by the same model, so FIX/WRITE are
-  **not** a blind test of an independent LLM. Re-run with your own model (API mode) to get one.
-- FIX round 1's stop rule was originally "collisions dropped ≥ 20%". Round 1 passed it (57% → 27%) while still
-  colliding in about a quarter of episodes, so the rule was tightened to "collision rate < 5%" to match the
-  stated goal, and round 2 was run. Both rounds are in the table.
+- **`answers/`, `out/`, `results.md`, `runs/gemini-3.5-flash/`:** Gemini 3.5 Flash via the API, temperature 0.
+  Gemini's API rejects the `seed` parameter, so its answers aren't seeded; re-running may give slightly different text.
+- **`runs/claude/`:** Claude Opus 5.5 acting as the LLM in manual mode, in the same session that wrote the code.
+  Its READ answers were written before `secret.json` was opened. But it also wrote the FIX hint and the hand-written
+  reference, so those answers aren't blind.
+- **The FIX stop rule** was originally "collisions dropped ≥ 20%". In the Claude run, round 1 passed that rule while still
+  colliding in about a quarter of episodes, so the rule was tightened to "collision rate < 5%" before the Gemini run.
+  Gemini passed the stricter rule in round 1.
 
 ## Limits: what this toy can and can't show
 
@@ -152,9 +180,9 @@ Take that into account:
   But the net never learned to *plan a detour*, so obstacle-map success only rises to 63%. The gradient-trained
   `baseline_obs` and the scripted expert reach 88%. The edit removed a failure mode without adding the skill.
 - **Why the random control matters.** "We changed 28 weights and behaviour changed" proves nothing by itself:
-  changing almost any 28 weights by ±12 changes behaviour. The control changes the same number of weights,
+  changing almost any 28 weights by large amounts changes behaviour. The control changes the same number of weights,
   in the same tensors, by the same amounts, at random positions. If the LLM's edit beats the control,
   the *choice* of weights mattered, not just the fact that something was edited. Here random edits cut
-  empty-map success to 53% and leave collisions at 51%. The LLM edit keeps empty maps at 100% with 0 collisions.
-- **Small n.** There are two READ trials, one FIX trajectory and one WRITE attempt, each by one model.
-  Evaluation uses 500 episodes per cell, so rates are accurate to about ±2–4 points. The LLM itself is a sample size of one.
+  empty-map success to 24% and leave collisions at 51%. The LLM edit keeps empty maps at 100% with 0 collisions.
+- **Small n.** There are two READ trials, one FIX trajectory and one WRITE attempt per model, for two models.
+  Evaluation uses 500 episodes per cell, so rates are accurate to about ±2–4 points.

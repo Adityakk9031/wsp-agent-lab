@@ -28,15 +28,39 @@ def ask(prompt: str, tag: str) -> str:
         f.write(prompt)
 
     if mode() != "manual":
-        from openai import OpenAI
-        client = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ.get("LLM_API_KEY") or "none")
-        kw = dict(model=os.environ["LLM_MODEL"], temperature=0, messages=[{"role": "user", "content": prompt}])
-        try:
-            r = client.chat.completions.create(seed=0, **kw)
-        except Exception as e:  # some providers (e.g. Gemini's OpenAI endpoint) may reject `seed`
-            if "seed" not in str(e).lower():
-                raise
-            r = client.chat.completions.create(**kw)
+        saved = os.path.join("out", "llm_answers", f"{tag}.md")
+        if os.environ.get("LLM_REUSE") == "1" and os.path.exists(saved):  # resume an interrupted run
+            print(f"[llm] LLM_REUSE=1: reusing {saved}", flush=True)
+            with open(saved) as f:
+                return f.read()
+        import time
+        from openai import APIConnectionError, APIStatusError, APITimeoutError, BadRequestError, OpenAI
+        # our own retry loop below; the client must not silently retry/wait for 10 minutes per call
+        client = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ.get("LLM_API_KEY") or "none",
+                        timeout=float(os.environ.get("LLM_TIMEOUT", "180")), max_retries=0)
+        print(f"[llm] asking {os.environ['LLM_MODEL']} ({tag})...", flush=True)
+        base = dict(model=os.environ["LLM_MODEL"], messages=[{"role": "user", "content": prompt}])
+        # some providers (e.g. Gemini's OpenAI endpoint) reject `seed` or `temperature`: drop them on HTTP 400
+        variants = [dict(temperature=0, seed=0), dict(temperature=0), {}]
+        r = None
+        for extra in variants:
+            try:
+                for attempt in range(6):  # back off on rate limits / overload
+                    try:
+                        r = client.chat.completions.create(**base, **extra)
+                        break
+                    except (APIStatusError, APITimeoutError, APIConnectionError) as e:
+                        code = getattr(e, "status_code", None)
+                        transient = code in (429, 500, 503) or isinstance(e, (APITimeoutError, APIConnectionError))
+                        if not transient or attempt == 5:
+                            raise
+                        wait = 10 * (attempt + 1)
+                        print(f"[llm] {code or type(e).__name__}, retrying in {wait}s", flush=True)
+                        time.sleep(wait)
+                break
+            except BadRequestError:
+                if extra is variants[-1]:
+                    raise
         answer = r.choices[0].message.content or ""
         os.makedirs(os.path.join("out", "llm_answers"), exist_ok=True)
         with open(os.path.join("out", "llm_answers", f"{tag}.md"), "w") as f:

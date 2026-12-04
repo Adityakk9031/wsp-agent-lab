@@ -1,0 +1,31 @@
+{
+  "llm_mode": "api:gemini-3.5-flash",
+  "llm": {
+    "succ_obst": 0.66,
+    "coll": 0.0,
+    "coll_per_ep": 0.0,
+    "succ_empty": 1.0,
+    "n_edits": 108,
+    "n_nonzero": 108,
+    "pct_changed": 6.470940683043739,
+    "rationale": "h0..h3 detect target direction (UP, DOWN, LEFT, RIGHT) from target channel 0 cells and add +3.0 to corresponding action logits. h4..h7 detect adjacent obstacles in channel 1 (indices 66=UP, 80=DOWN, 72=LEFT, 74=RIGHT) and apply a strong penalty (-100) to blocked movement actions. h8..h11 provide detour routing when adjacent directions are blocked by boosting perpendicular actions (+2.0 and +1.5)."
+  },
+  "hand": {
+    "succ_obst": 0.872,
+    "coll": 0.0,
+    "coll_per_ep": 0.0,
+    "succ_empty": 1.0,
+    "n_edits": 101,
+    "n_nonzero": 101,
+    "pct_changed": 6.051527860994607
+  },
+  "hand_plain": {
+    "succ_obst": 0.78,
+    "coll": 0.0,
+    "coll_per_ep": 0.0,
+    "succ_empty": 1.0,
+    "n_edits": 96,
+    "n_nonzero": 96,
+    "pct_changed": 5.751947273816657
+  }
+}
