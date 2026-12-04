@@ -2,7 +2,7 @@
 
 **▶ 3-minute narrated explainer: the idea, READ / FIX / WRITE, and every result (turn sound on)**
 
-[![Watch the explainer video](media/poster.jpg)](media/wsp_explainer.mp4)
+VIDEO_PLACEHOLDER: replace this line with the video link GitHub creates when you drag the .mp4 in here
 
 Every animation in the video uses the project's real networks, real episodes and real results.
 Regenerate it with `.venv/bin/python video/make_video.py` (needs macOS `say` and ffmpeg).
