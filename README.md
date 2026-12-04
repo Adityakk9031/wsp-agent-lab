@@ -1,3 +1,5 @@
+
+
 # wsp-agent-lab: Weight-Space Programming on a tiny gridworld agent
 
 **▶ 3-minute narrated explainer: the idea, READ / FIX / WRITE, and every result (turn sound on)**
